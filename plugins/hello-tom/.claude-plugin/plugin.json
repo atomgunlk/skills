@@ -1,9 +1,0 @@
-{
-  "name": "hello-tom",
-  "version": "0.1.1",
-  "description": "Test plugin: one skill that runs a script, plus a SessionStart hook.",
-  "author": {
-    "name": "Atomgun",
-    "url": "https://github.com/atomgunlk"
-  }
-}

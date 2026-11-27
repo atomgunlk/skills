@@ -13,7 +13,13 @@
     {
       "name": "hello-tom",
       "source": "./plugins/hello-tom",
-      "description": "Test plugin: one skill that runs a script, plus a SessionStart hook."
+      "description": "Test plugin: one skill that runs a script, plus a SessionStart hook.",
+      "version": "0.1.1",
+      "author": {
+        "name": "Atomgun",
+        "url": "https://github.com/atomgunlk"
+      },
+      "strict": false
     }
   ]
 }
