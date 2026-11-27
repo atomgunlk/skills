@@ -1,6 +1,6 @@
 ---
 name: jira-writing
-description: Use when creating or editing Jira issues via the Atlassian MCP (createJiraIssue / editJiraIssue) — composing descriptions and acceptance criteria, bulk-editing or find-replacing across ticket bodies, or when a link must render as an inline smartlink chip (📄 card). Symptoms — "link shows as plain text not a chip", "chips survive a markdown round-trip" (they don't), <custom data-type="smartlink">, ADF vs markdown, renaming a field across ticket bodies, acceptance criteria / Given-When-Then AC table (AC No., Scenario, Given, When, Then/And).
+description: Use when creating or editing Jira issues via the Atlassian MCP (createJiraIssue / editJiraIssue) — composing descriptions and acceptance criteria, bulk-editing or find-replacing across ticket bodies, or when a link must render as an inline smartlink chip (📄 card). Symptoms — "link shows as plain text not a chip", "chips survive a markdown round-trip" (they don't), custom smartlink tag (data-type="smartlink"), ADF vs markdown, renaming a field across ticket bodies, acceptance criteria / Given-When-Then AC table (AC No., Scenario, Given, When, Then/And).
 ---
 
 # Writing Jira issues (Atlassian MCP)
