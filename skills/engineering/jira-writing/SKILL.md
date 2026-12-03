@@ -1,16 +1,35 @@
 ---
 name: jira-writing
-description: Use when creating or editing Jira issues via the Atlassian MCP (createJiraIssue / editJiraIssue) — composing descriptions and acceptance criteria, bulk-editing or find-replacing across ticket bodies, or when a link must render as an inline smartlink chip (📄 card). Symptoms — "link shows as plain text not a chip", "chips survive a markdown round-trip" (they don't), custom smartlink tag (data-type="smartlink"), ADF vs markdown, renaming a field across ticket bodies, acceptance criteria / Given-When-Then AC table (AC No., Scenario, Given, When, Then/And).
+description: Use when creating or editing Jira issues via the twg CLI (twg jira workitem create / update) or the Atlassian MCP (createJiraIssue / editJiraIssue) — composing descriptions and acceptance criteria, bulk-editing or find-replacing across ticket bodies, or when a link must render as an inline smartlink chip (📄 card). Symptoms — "link shows as plain text not a chip", "chips survive a markdown round-trip" (they don't), custom smartlink tag (data-type="smartlink"), ADF vs markdown, renaming a field across ticket bodies, acceptance criteria / Given-When-Then AC table (AC No., Scenario, Given, When, Then/And).
 ---
 
-# Writing Jira issues (Atlassian MCP)
+# Writing Jira issues (twg CLI or Atlassian MCP)
 
 ## Overview
 
 Two facts drive everything here:
 
-1. `editJiraIssue` **replaces the entire description** — there is no append/patch. Always `getJiraIssue` first (someone may have edited it) and send the whole body back.
-2. `contentFormat: "markdown"` authors prose, headings, bullets, tables, and code blocks fine — but it **cannot express ADF-only nodes**: smartlink chips (`inlineCard`), mentions, status lozenges, dates, emoji, media. Re-saving a body that contains any of them as markdown silently destroys them.
+1. A description write **replaces the entire description** — there is no append/patch. Always fetch first (someone may have edited it) and send the whole body back.
+2. Markdown authors prose, headings, bullets, tables, and code blocks fine — but it **cannot express ADF-only nodes**: smartlink chips (`inlineCard`), mentions, status lozenges, dates, emoji, media. Re-saving a body that contains any of them as markdown silently destroys them.
+
+## Tool choice — twg can write ADF
+
+`twg` covers every write in this skill, including chips and raw ADF. You do not need the MCP for ADF. Verified by write + ADF re-fetch:
+
+| Need | twg | Atlassian MCP |
+|---|---|---|
+| Read the description as ADF | `twg jira workitem get KEY -o json` → `data[0].description` **is** the raw ADF doc (no flag needed) | `getJiraIssue` `responseContentFormat: "adf"` |
+| Write raw ADF (edit-in-place, any node type) | `twg jira workitem update --id KEY --fields-json-input f.json` with `{"description": {ADF doc object}}` | `editJiraIssue` `contentFormat: "adf"` |
+| Plain hyperlink | `--description '<a href="URL">text</a>'` (HTML is the default format) | markdown `[text](URL)` |
+| Inline chip 📄 | `<a href="URL" data-card-appearance="inline">x</a>` → `inlineCard` (link text is dropped) | ADF `inlineCard` only |
+| Full-width card | `<a href="URL" data-card-appearance="block">x</a>` → `blockCard` | ADF `blockCard` |
+| Clear the description | `--fields-json '{"description": null}'` | — |
+
+- `--description-format` lists only `html | markdown | plain`. That does not mean twg lacks ADF: `--fields-json` / `--fields-json-input` passes the `description` value to Jira unchanged.
+- New issue with chips → twg HTML is the shortest path. Edit of a body that already holds ADF-only nodes → fetch ADF with `twg get`, mutate in place, send back with `--fields-json-input`. The rules in "Editing" below still apply; only the tool changes.
+- Verify the same way: re-fetch with `twg jira workitem get` and check the nodes.
+
+The rest of this skill names MCP calls. The twg equivalents are in the table above.
 
 ## Creating a new issue
 
@@ -78,7 +97,7 @@ Send it with `contentFormat: "adf"` as part of a full `{"type":"doc","version":1
 | Trust that it "round-trips" (fetch markdown back, `<custom>` still there) | Round-trip proves nothing — literal text survives a text round-trip *because* it's dumb text. Not proof of a chip. |
 | Send a **bare URL** (or `[text](url)`) in markdown and expect auto-convert | Bare-URL→smartlink auto-detect happens in the Jira **UI on paste**, NOT in the MCP markdown→ADF converter. Via the API it stays a plain link. |
 
-**The only path to a chip is an ADF `inlineCard` node.**
+**The only path to a chip is an ADF `inlineCard` node** — sent as raw ADF, or produced by twg's HTML converter from `data-card-appearance="inline"`.
 
 ## Bulk edits & dispatching to subagents
 
