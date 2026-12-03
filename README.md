@@ -14,8 +14,6 @@ Skills are grouped by category — `engineering/` for the workflow skills, `main
 | [pr-review-inline](skills/engineering/pr-review-inline/SKILL.md) | Reviewing a GitHub PR and posting findings as inline line comments (never a summary) with a per-finding selection gate | anchor-verifier contract |
 | [review-fix-loop](skills/engineering/review-fix-loop/SKILL.md) | Running review-and-fix rounds before a push or merge — every round reviews the whole branch diff, and any edit after the clean round needs one more round | — |
 | [fix-pr-mantra](skills/engineering/fix-pr-mantra/SKILL.md) | Addressing PR review comments — every comment gets a verdict, nothing is edited before the plan is approved | ledger-builder contract |
-| [jira-writing](skills/engineering/jira-writing/SKILL.md) | Creating/editing Jira issues via the Atlassian MCP — ADF vs markdown traps, smartlink chips, EARS acceptance criteria | — |
-| [confluence-writing](skills/engineering/confluence-writing/SKILL.md) | Updating Confluence pages via the Atlassian MCP — whole-body replace hazards, WAF blocks, huge pages | — |
 | [clean-my-mac](skills/maintenance/clean-my-mac/SKILL.md) | Reclaiming macOS disk space — measure and reconcile first, tool-native cleans, container VM trim, orphaned app data | `CONTAINERS.md` |
 
 Seven of them compose: `implement-task` drives `use-worktree` for isolation and a review loop before its PR, and `implement-task-using-codex` runs that same flow with Codex writing the code; `fix-pr-mantra` closes the loop after review; `pr-review-inline` is the reviewer's side of the same table. `review-fix-loop` is the review loop on its own, for work that did not start from `implement-task`. `clean-my-mac` stands alone — it depends on nothing and nothing depends on it.
