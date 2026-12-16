@@ -29,6 +29,37 @@ Seven of them compose: `implement-task` drives `use-worktree` for isolation and 
 /plugin install atomgun
 ```
 
+#### Turn on auto-update
+
+Auto-update is off by default for this marketplace. Turn it on once:
+
+1. Run `/plugin` and open the **Marketplaces** tab.
+2. Select `atomgun-skills` and turn on auto-update.
+
+Or add this to `~/.claude/settings.json`. It adds the marketplace, enables the plugin, and turns on auto-update:
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "atomgun-skills": {
+      "source": { "source": "github", "repo": "atomgunlk/skills" },
+      "autoUpdate": true
+    }
+  },
+  "enabledPlugins": {
+    "atomgun@atomgun-skills": true
+  }
+}
+```
+
+Claude Code checks for a new version after a session starts. When you see `Plugin updated`, run `/reload-plugins` or start a new session.
+
+To update by hand:
+
+```sh
+claude plugin update atomgun@atomgun-skills
+```
+
 ### Claude Code (manual, stays in sync with your clone)
 
 ```sh
