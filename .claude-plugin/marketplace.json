@@ -9,17 +9,6 @@
       "name": "atomgun",
       "source": "./",
       "description": "Engineering workflow skills: git worktrees, end-to-end task implementation, inline PR review, PR-comment triage, and dev-machine disk reclaim."
-    },
-    {
-      "name": "hello-tom",
-      "source": "./plugins/hello-tom",
-      "description": "Test plugin: one skill that runs a script, plus a SessionStart hook.",
-      "version": "0.1.1",
-      "author": {
-        "name": "Atomgun",
-        "url": "https://github.com/atomgunlk"
-      },
-      "strict": false
     }
   ]
 }
