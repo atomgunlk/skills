@@ -52,19 +52,23 @@ Every subagent in this skill (Steps 2, 4, 6) is a **plain dispatch**: one `Agent
    ```
    Save `headRefOid` (= `HEAD_SHA`, the commit comments anchor to) and `baseRefName` (= `BASE`).
 
-## Step 2 — Ask about the Jira ticket (BEFORE reviewing)
+## Step 2 — Fetch the Jira ticket (BEFORE reviewing)
 
-Extract a Jira key from the PR title+body: `<ticket-regex>` or `<jira-site>/browse/<KEY>`.
+Extract every Jira key from the PR title+body: `<ticket-regex>` or `<jira-site>/browse/<KEY>`.
 
-If a key is found, **ask the user**: read Jira ticket `<KEY>` as review context? (default: yes if found)
+If a key is found, **always fetch it — do not ask the user.** The ticket is what the review checks the diff against. With several keys, send one resolver per key in ONE message so they run in parallel.
 
-- If yes: **plain-dispatch the `task-source-resolver` template — `subagent_type: Explore`, `model: sonnet` — and wait for it here, before Step 3.** Its returned message IS the ticket context, so there is nothing to join, poll, or fetch afterwards. The Jira payload (description + comment thread) never enters the main context — only the resolver's distilled block does. Dispatch prompt:
-  > Read `<implement-task skill dir>/agents/task-source-resolver.md` (the `implement-task` skill directory, sibling of this skill's) and follow it EXACTLY. Input: Jira `<KEY>`. Call `getJiraIssue` with `cloudId` = `<jira-site>` directly (no `getAccessibleAtlassianResources`).
+- **Plain-dispatch the `task-source-resolver` template — `subagent_type: Explore`, `model: sonnet` — and wait for it here, before Step 3.** Its returned message IS the ticket context, so there is nothing to join, poll, or fetch afterwards. The Jira payload (description + comment thread) never enters the main context — only the resolver's distilled block does. Dispatch prompt:
+  > Read `<implement-task skill dir>/agents/task-source-resolver.md` (the `implement-task` skill directory, sibling of this skill's) and follow it EXACTLY, except for HOW you fetch the Jira issue. Input: Jira `<KEY>`. Fetch it in this order:
+  > 1. **twg CLI first.** Run `twg jira workitem get <KEY> --site <jira-site> --comments -o json` (on `command not found`, use `$HOME/.local/bin/twg`). The printed `stdout_inline` is a compact view without the description — read the full payload from the file at `output_files.stdout` with `jq`: `.data[0].description` (ADF), `.data[0].comments[]`, `.data[0].issuetype.name`. Do not run `twg login`, `upgrade` or any setup command.
+  > 2. **Atlassian MCP fallback.** Only if twg is not installed, or fails with an auth or command error: call `getJiraIssue` with `cloudId` = `<jira-site>` directly (no `getAccessibleAtlassianResources`).
+  >
+  > In `NOTES`, write which source worked (`fetched via twg` / `fetched via MCP`), or why each one failed.
 
   When it returns, apply these caller rules:
-  - `NOTES` reports fetch failure / MCP tools missing → **STOP the skill** (nothing to clean up — this runs before the Step-3 worktree exists): tell the user to run `/reload-plugins` (MCP tools register only at session start — enabling/authing mid-session alone won't surface them) and re-run. Do NOT fall back to WebFetch (`<jira-site>` is private and WebFetch fails on it) or to pasting; do NOT continue the review without the ticket.
+  - `NOTES` reports that both twg and MCP failed → **STOP the skill**. If the Step-3 worktree already exists, run the Step-5 teardown first. Tell the user both remediations, then ask them to re-run: for twg, run `twg login` themselves (the skill never runs it); for MCP, run `/reload-plugins` (MCP tools register only at session start, so enabling or authing mid-session does not surface them). Do NOT fall back to WebFetch (`<jira-site>` is private and WebFetch fails on it) or to pasting; do NOT continue the review without the ticket.
   - Otherwise: use `TITLE`, `DESCRIPTION`, and `COMMENTS` as review context in Step-4 prompts — comments often change a ticket's direction, so trust `SUPERSEDES:` entries over the description. Ignore `RESTATEMENT`/`TYPE`. Never expand review scope beyond the PR diff.
-- If no key found, or the user declines: continue without it (no MCP needed).
+- If no key is found: continue without a ticket (no twg or MCP needed).
 
 ## Step 3 — Expose the PR as a reviewable local diff (isolated worktree)
 
