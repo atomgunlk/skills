@@ -19,20 +19,23 @@ LIMA_HOME=~/.colima/_lima limactl disk ls
 du -sh ~/.colima/_lima/_disks/*/datadisk
 ```
 
-That disk is a named object owned by lima, so `colima delete` alone can leave it behind — a recreate that frees nothing while destroying every image. Pair the two:
+That disk is a named object owned by lima, so `colima delete` alone can leave it behind — a recreate that frees nothing while destroying every image. Both commands are **one-way doors**: state the datadisk size measured above, say that every image, container, and volume in the VM goes with them, and get the OK in this turn. Then pair the two:
 
 ```bash
-colima delete
+colima delete -f                                       # -f only after that OK; it prompts otherwise
 LIMA_HOME=~/.colima/_lima limactl disk delete <name>   # harmless if already gone
 ```
 
 ## Probe trim support before pruning
 
-Whether the host file can shrink at all comes down to whether the guest's virtual disk advertises discard. One command answers it, and it is free to run first — before any pruning, when almost nothing is free inside the guest:
+Whether the host file can shrink at all comes down to whether the guest's virtual disk advertises discard. One command answers it, and it is free to run first — before any pruning, when almost nothing is free inside the guest. It needs a running VM:
 
 ```bash
+colima status                        # Running, or `colima ssh` exits "colima not running"
 colima ssh -- sudo fstrim -av        # podman: podman machine ssh sudo fstrim -av
 ```
+
+A stopped VM is the user's to start: say which one is down and stop there, rather than starting it with flags they did not choose.
 
 - Reports trimmed bytes → the mechanism works. Prune, then trim, then measure.
 - `the discard operation is not supported` → no mechanism exists. Pruning will free space *inside* the VM but never on the host; the only way to shrink the file is recreating the VM. Say that plainly instead of proposing a prune that cannot move the host number.
@@ -43,14 +46,14 @@ colima ssh -- sudo fstrim -av        # podman: podman machine ssh sudo fstrim -a
 docker system df          # ACTIVE vs RECLAIMABLE per type
 ```
 
-Confirm each of these with the user before running it — they are destructive infra, and the size at stake differs wildly per line:
+Every row below is a **one-way door**, and the size at stake differs wildly per line — so name the number from `docker system df` before you ask:
 
 | Target | Command | Risk |
 |---|---|---|
 | Build cache | `docker builder prune -af` | none when ACTIVE is 0 — rebuild once. Its size estimate is accurate. |
-| Stopped containers | `docker container prune` | frees little itself, but unpins images and volumes so later prunes reach more |
-| Unused images | `docker image prune -af` | re-pull. Yields **far less than RECLAIMABLE claims** — that figure sums layers shared with images you keep |
-| Volumes | `docker volume prune` | **data loss.** Volumes attached to stopped containers hold databases. Hand the user `docker volume ls -f dangling=true` and `docker system df -v` and let them decide on their own schedule |
+| Stopped containers | `docker container prune -f` | frees little itself, but unpins images and volumes so later prunes reach more |
+| Unused images | `docker image prune --filter until=720h` | re-pull — **except locally built / never-pushed images, which are gone for good.** `-a` widens this to every image with no container attached, including ones you use daily. Yields **far less than RECLAIMABLE claims** — that figure sums layers shared with images you keep |
+| Volumes | `docker volume prune` | **data loss.** Plain `prune` takes anonymous volumes only; `-a` adds named ones, where databases live. A volume any container still references — stopped included — is not touched. Hand the user `docker volume ls -f dangling=true` and `docker system df -v` and let them decide on their own schedule |
 
 Then push the freed blocks back to the host and measure:
 
@@ -77,7 +80,7 @@ colima ssh -- cat /proc/pressure/memory      # avg10/avg60/avg300 at 0.00 means 
 docker stats --no-stream --format '{{.MemUsage}}\t{{.Name}}' | sort -rh | head
 ```
 
-Compare `used` against the ceiling and keep 1.5–2 GiB of headroom for builds. When one compose stack dominates the total, stopping it when idle beats shrinking the ceiling — and it is reversible. Applying a new ceiling needs a restart (`colima stop && colima start --memory <N>`), which is itself a confirm-first command.
+Compare `used` against the ceiling and keep 1.5–2 GiB of headroom for builds. When one compose stack dominates the total, stopping it when idle beats shrinking the ceiling — and it is reversible. Applying a new ceiling needs a restart (`colima stop && colima start --memory <N>`), itself a one-way door.
 
 `cpu:` on vz is a soft share, not a reservation — leave it alone.
 
