@@ -9,6 +9,8 @@ Free real gigabytes and prove it with a before/after number. Dev machines lose s
 
 `du` and `df` output is the **ground truth** here. Every number you cite comes from them, never from a tool's own claim about what it freed or could free.
 
+A **one-way door** is any action whose result you cannot get back: it destroys images, volumes, snapshots, app data, or history. Name the target and its measured size, state what is lost, and wait for an OK **in the current turn**. `docker system/volume/image/builder prune`, `docker volume rm`, `docker compose down -v`, `colima delete/stop`, `limactl disk delete`, `podman machine rm`, `kubectl delete`, and `rm -rf` outside build dirs are one-way doors — and so is anything else that fits the definition, whether or not it appears in that list. Where a table or step below carries one, it says so — and that mark is the gate.
+
 ## Step 1 — Measure and reconcile
 
 ```bash
@@ -26,12 +28,12 @@ Then drill into every directory over ~5G with `du -sh <dir>/* | sort -rh | head`
 - `~/*` skips every dotdir. The single biggest item is routinely `~/.colima`, `~/.local/share/containers`, `~/.ollama`, or `~/.gemini` — invisible to the plain glob.
 - `du -x -d 1 /` double-counts `/System` (firmlink mirror of the Data volume). Read `/Users`, `/Applications`, `/Library`, `/opt` from it and ignore the `/System` row.
 
-A **residual** that survives both traps is space `du` cannot reach, so name it instead of scanning again. The reason it stays invisible: **`du` prints the refusal to stderr, counts the path as zero, and exits as though the scan succeeded** — so the habitual `2>/dev/null` hides the single biggest cause of a residual. Probe with stderr visible and read which refusal comes back. Start from this list and expect the protected set to shift with the macOS version:
+A **residual** that survives both traps is space `du` cannot reach, so name it instead of scanning again. The reason it stays invisible: **`du` prints the refusal to stderr, counts the path as zero, and still prints a plausible total** (the non-zero exit is the only other signal) — so the habitual `2>/dev/null` hides the single biggest cause of a residual. Probe with stderr visible and read which refusal comes back. Start from this list and expect the protected set to shift with the macOS version:
 
 ```bash
 cd ~/Library && for p in Mail Messages Safari Cookies Accounts Biome Suggestions Shortcuts \
     "Application Support/FileProvider" "Application Support/Knowledge" "Metadata/CoreSpotlight"; do
-  printf "%-40s " "$p"; du -sh "$p" 2>&1 | tail -1 | sed 's|.*: ||'
+  printf "== %s\n" "$p"; du -sh "$p" 2>&1
 done
 ```
 
@@ -39,7 +41,7 @@ Repeat for `~/.Trash` and the volume root: `.DocumentRevisions-V100` (the Versio
 
 - `Operation not permitted` is **TCC**, where **sudo changes nothing** — only Full Disk Access for the host terminal opens it, and that hands every later command in that terminal the same reach. It is therefore the user's call: when they decline, report the blocked paths as a list saying what each one holds, and treat the residual as located rather than missing.
 - `Permission denied` is ordinary POSIX, so `sudo du -sh` should read it (inferred from the mode bits, untested). `.fseventsd` lands here.
-- **APFS local snapshots** from the `tmutil` line above are thinned with `sudo tmutil thinlocalsnapshots / <bytes> 4`.
+- **APFS local snapshots** from the `tmutil` line above are the user's local rollback points, not cache. List them and state the reclaim; the thinning command (`sudo tmutil thinlocalsnapshots / <bytes> 4`, with a resolved byte count) is a one-way door and belongs in the Step 4 hand-off block.
 - **Purgeable space** also explains an `Avail` figure that climbs by less than the bytes you freed.
 
 Cross-check the figure you are chasing with `diskutil info /System/Volumes/Data | grep "Volume Used Space"` — it reports decimal GB against `df`'s GiB, so convert before concluding the two disagree.
@@ -62,7 +64,8 @@ Native clean commands beat `rm -rf`: they are auditable, they skip live files, a
 | Homebrew | `brew cleanup -s`, then `rm -r ~/Library/Caches/Homebrew/downloads` | re-download |
 | golangci-lint | `golangci-lint cache clean` | re-lint once |
 | Rust | `rm -r ~/.cargo/registry/cache ~/.cargo/registry/src` | re-download |
-| gradle / maven | `rm -r ~/.gradle/caches ~/.m2/repository` | re-download |
+| gradle | `rm -r ~/.gradle/caches` | re-download |
+| maven | hand off — `~/.m2/repository` also holds `mvn install`ed internal artifacts no remote can re-serve | possibly unbuildable repos |
 | Xcode | `rm -r ~/Library/Developer/Xcode/DerivedData` | rebuild |
 | gopls, goimports, typescript, copilot | `rm -r ~/Library/Caches/<name>` | rebuild index |
 
@@ -102,12 +105,12 @@ for a in "Brave Browser" "Google Chrome" "Code" "Claude"; do pgrep -x "$a" >/dev
 Dragging an app to the Trash removes its executable and nothing else. Its data stays, survives every cache clean, and accumulates for years — so sweep for **orphans** whenever apps have been uninstalled, and check anyway, because old removals leave identical residue.
 
 ```bash
-ls -1 /Applications ~/Applications 2>/dev/null | sed 's/\.app$//' | sort -u
+find /Applications ~/Applications -maxdepth 1 -name '*.app' -exec basename {} .app \; 2>/dev/null | sort -u
 du -sh ~/Library/Application\ Support/* 2>/dev/null | sort -rh
-ls -1 ~/Library/Caches ~/Library/Preferences 2>/dev/null | sort -u
+for d in ~/Library/Caches ~/Library/Preferences; do ls -1 "$d" 2>/dev/null; done | sort -u
 ```
 
-Anything in the last two lists with no counterpart in the first is a candidate. Bundle ids hide the match (`com.figma.Desktop` belongs to `Figma.app`), so confirm the app is really gone with `ls -d /Applications/<Name>.app` before proposing removal.
+Anything in the last two lists with no counterpart in the first is a candidate — **except first-party and OS-owned entries, which never have one**: skip `com.apple.*`, `MobileSync` (iOS device backups — irreplaceable, and often the largest item here), `AddressBook`, `CallHistoryDB`, `Knowledge`. Bundle ids hide the match (`com.figma.Desktop` belongs to `Figma.app`), so confirm the app is really gone with `ls -d /Applications/<Name>.app` before proposing removal.
 
 Read all three lists, because size and location both mislead: an app can leave 64K in `Application Support` and a gigabyte in `Caches`, or nothing at all beyond a plist and a `~/.<app>` dotdir. `Caches` and `Preferences` name every app that ever ran, which is why they belong in the detection pass. Even then the authoritative list is the user's, so ask which apps they removed: TCC keeps you out of `~/.Trash`, where the evidence sits.
 
@@ -133,13 +136,14 @@ The Trash still holds the bundles themselves, and TCC keeps you out of `~/.Trash
 
 ## Step 4 — Hand off what you cannot run
 
-Three classes of command belong to the user, not to you:
+Two classes of command never become yours to run:
 
-1. **`sudo` anything** — you cannot answer an interactive password prompt. A TCC refusal is not this class: sudo will not fix it, so hand over the path list and what each holds instead of a sudo command that fails the same way.
-2. **A command the permission layer denied** — adjust once (a different path, or `rm -r` in place of `rm -rf`), and hand it over if it is denied again. Report the denial plainly rather than routing around it.
-3. **Destructive infra** — `docker system/volume prune`, `docker volume rm`, `colima delete/stop`, `podman machine rm`, `kubectl delete`, `rm -rf` outside build dirs. Name the target, state what is lost, and wait for an OK **in the current turn**.
+1. **Host `sudo` anything** — you cannot answer an interactive password prompt, so Step 1's `sudo du -sh` and `sudo tmutil thinlocalsnapshots / <bytes> 4` belong in this block too. Sudo *inside* a guest (`colima ssh -- sudo fstrim -av`) is NOPASSWD and stays yours to run. A TCC refusal is not this class: sudo will not fix it, so hand over the path list and what each holds instead of a sudo command that fails the same way.
+2. **A command the permission layer denied** — hand it over as written and report the denial plainly. The denial is a decision to relay; re-running the same deletion in a different shape is the same action with the audit trail removed.
 
-Hand off as a copy-paste block: one command per line, a comment carrying the size and what is lost, ordered so dependencies come first (uninstall a helper daemon before deleting the binary it lives in). Tell the user they can run it inline by prefixing `!` in the prompt.
+A one-way door is **not** this list: it stays yours to run once the user says go. Ask, get the OK in that turn, then run it yourself.
+
+Hand off as a copy-paste block: one command per line, a comment carrying the size and what is lost, ordered so dependencies come first (uninstall a helper daemon before deleting the binary it lives in). Tell the user they can run it inline by prefixing `!` in the prompt. Every path in the block is a literal you confirmed with `ls -d` — never a placeholder or a shell variable, since an unresolved `<name>` turns `sudo rm -rf /opt/<name>` into `sudo rm -rf /opt/`.
 
 ```bash
 # 1) launchd helper first — its binary lives in the dir deleted at step 2
@@ -166,4 +170,6 @@ Build caches and VM images refill at the speed of the work being done — a Go b
 
 ## Save what you learn
 
-A machine's layout repeats every time it fills up, so the findings are worth a memory. Mark every inference as an inference: a future run trusts the line as tested unless it says otherwise.
+A machine's layout repeats every time it fills up. At the end of a run, record into your session's persistent memory: the paths that actually held the gigabytes, which refusal blocked which path, and any flag or version you had to check on this machine. Mark every inference as an inference — a future run trusts the line as tested unless it says otherwise.
+
+**Done when** the record names the paths, the refusals, and the inferences — or you state that this run learned nothing new.
