@@ -1,0 +1,24 @@
+name: version-check
+
+on:
+  pull_request:
+    paths:
+      - "skills/**"
+      - ".claude-plugin/**"
+      - "scripts/check-version-bump.sh"
+      - ".github/workflows/version-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  version-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: ./scripts/check-version-bump.sh "origin/$BASE_REF"
+        env:
+          BASE_REF: ${{ github.base_ref }}
