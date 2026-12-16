@@ -1,6 +1,6 @@
 ---
 name: use-worktree
-description: Creates a sibling git worktree at <repo>.worktrees/<slug> — an isolated workspace for starting branch work off the main checkout, or a detached checkout of a PR head to review.
+description: Creates a sibling git worktree at repo.worktrees/slug — an isolated workspace for starting branch work off the main checkout, or a detached checkout of a PR head to review.
 ---
 
 # use-worktree
